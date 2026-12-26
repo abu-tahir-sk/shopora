@@ -3,6 +3,19 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
+import { OrderStatus, PaymentStatus } from "@prisma/client";
+
+const VALID_ORDER_STATUSES: OrderStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "SHIPPED",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+];
+
+const VALID_PAYMENT_STATUSES: PaymentStatus[] = ["PENDING", "PAID", "FAILED", "REFUNDED"];
 
 export async function updateOrderStatus(orderId: string, formData: FormData) {
   const session = await auth();
@@ -10,7 +23,12 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
     throw new Error("Unauthorized");
   }
 
-  const orderStatus = formData.get("orderStatus") as any || formData.get("status") as any;
+  const rawStatus = (formData.get("orderStatus") || formData.get("status")) as string | null;
+  if (!rawStatus || !VALID_ORDER_STATUSES.includes(rawStatus as OrderStatus)) {
+    throw new Error("Invalid order status");
+  }
+  const orderStatus = rawStatus as OrderStatus;
+  const adminNote = ((formData.get("note") as string) || "").trim().slice(0, 250);
 
   await db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
@@ -19,6 +37,7 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
     });
 
     if (!order) throw new Error("Order not found");
+    if (order.orderStatus === orderStatus) return;
 
     // Check if we are transitioning to CANCELLED from a non-cancelled state
     if (orderStatus === "CANCELLED" && order.orderStatus !== "CANCELLED") {
@@ -58,12 +77,28 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
 
     await tx.order.update({
       where: { id: orderId },
-      data: { orderStatus },
+      data: {
+        orderStatus,
+        ...(orderStatus === "CANCELLED"
+          ? { cancelReason: adminNote || "Cancelled by admin", cancelledAt: new Date() }
+          : order.orderStatus === "CANCELLED"
+          ? { cancelReason: null, cancelledAt: null }
+          : {}),
+      },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId,
+        status: orderStatus,
+        note: adminNote || `Status updated to ${orderStatus.replace(/_/g, " ")} by admin`,
+      },
     });
   });
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
+  revalidatePath("/admin/inventory");
   // Also revalidate user's order history
   revalidatePath("/orders");
   revalidatePath(`/orders/${orderId}`);
@@ -75,12 +110,28 @@ export async function updatePaymentStatus(orderId: string, formData: FormData) {
     throw new Error("Unauthorized");
   }
 
-  const paymentStatus = formData.get("paymentStatus") as any;
+  const rawStatus = formData.get("paymentStatus") as string | null;
+  if (!rawStatus || !VALID_PAYMENT_STATUSES.includes(rawStatus as PaymentStatus)) {
+    throw new Error("Invalid payment status");
+  }
+  const paymentStatus = rawStatus as PaymentStatus;
 
   await db.order.update({
     where: { id: orderId },
     data: { paymentStatus },
   });
+
+  if (paymentStatus === "PAID") {
+    await db.payment.updateMany({
+      where: { orderId },
+      data: { status: "PAID" },
+    });
+  } else if (paymentStatus === "REFUNDED") {
+    await db.payment.updateMany({
+      where: { orderId },
+      data: { status: "REFUNDED" },
+    });
+  }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);

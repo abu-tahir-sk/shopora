@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Phone, Mail, MapPin } from "lucide-react";
+import { Phone, Mail } from "lucide-react";
+import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Footer() {
   return (
@@ -51,6 +52,26 @@ export function Footer() {
                   className="font-medium text-[#f7f4f0] hover:text-amber-300 transition-colors tracking-wide text-[14px]"
                 >
                   customercare@shopora.in
+                </a>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <svg
+                  viewBox="0 0 32 32"
+                  fill="currentColor"
+                  className="h-4 w-4 text-emerald-400 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.26.6 4.47 1.73 6.42L3.2 28.8l6.56-1.72a12.74 12.74 0 0 0 6.24 1.6h.005c7.06 0 12.795-5.74 12.795-12.8 0-3.42-1.33-6.63-3.75-9.05a12.72 12.72 0 0 0-9.05-3.63zm0 23.32h-.004a10.6 10.6 0 0 1-5.4-1.48l-.39-.23-4.02 1.05 1.08-3.92-.25-.4a10.6 10.6 0 0 1-1.63-5.64c0-5.87 4.78-10.64 10.65-10.64 2.84 0 5.51 1.11 7.52 3.12a10.57 10.57 0 0 1 3.11 7.53c0 5.87-4.78 10.64-10.65 10.64zm5.84-7.97c-.32-.16-1.9-.94-2.19-1.04-.3-.11-.51-.16-.73.16-.21.32-.84 1.04-1.03 1.25-.19.21-.38.24-.7.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.5.14-.66.16-.16.35-.4.53-.61.17-.21.23-.35.35-.59.12-.24.06-.45-.03-.61-.09-.16-.73-1.75-1-2.4-.26-.63-.53-.55-.73-.56h-.62c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.25 3.44 5.46 4.82.76.33 1.36.53 1.82.68.77.24 1.47.21 2.02.13.62-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z" />
+                </svg>
+                <a
+                  href={getWhatsAppUrl(
+                    "Hi Shopora! I'd like to know more about your furniture collection."
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[#f7f4f0] hover:text-emerald-300 transition-colors tracking-wide text-[14px]"
+                >
+                  Chat on WhatsApp
                 </a>
               </div>
             </div>

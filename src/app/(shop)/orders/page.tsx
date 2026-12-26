@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, PackageOpen } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getTimelineStepIndex, TIMELINE_STEPS } from "@/lib/orders";
 
 export const metadata: Metadata = {
   title: "My Orders | Shopora",
@@ -77,6 +78,44 @@ export default async function OrdersPage() {
                 </div>
 
                 <div className="p-4 md:p-6">
+                  {/* Mini visual progress */}
+                  {order.orderStatus !== "CANCELLED" && (() => {
+                    const step = getTimelineStepIndex(order.orderStatus);
+                    const reachedStep = step < 0 ? 0 : step;
+                    return (
+                      <div className="mb-5 flex items-center gap-1.5" aria-label={`Order progress: ${order.orderStatus}`}>
+                        {TIMELINE_STEPS.map((s, index) => {
+                          const reached = index <= reachedStep;
+                          return (
+                            <div key={s.key} className="flex-1 min-w-0">
+                              <div
+                                className={cn(
+                                  "h-1.5 rounded-full transition-colors",
+                                  reached
+                                    ? index === reachedStep
+                                      ? "bg-brand"
+                                      : "bg-brand/70"
+                                    : "bg-secondary"
+                                )}
+                              />
+                              <p
+                                className={cn(
+                                  "mt-1.5 text-[9px] uppercase tracking-wider font-medium truncate",
+                                  index === reachedStep
+                                    ? "text-brand"
+                                    : reached
+                                    ? "text-foreground"
+                                    : "text-muted-foreground/60"
+                                )}
+                              >
+                                {s.label}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                   <div className="divide-y divide-border">
                     {order.items.map((item) => (
                       <div key={item.id} className="py-4 first:pt-0 last:pb-0 flex gap-4">

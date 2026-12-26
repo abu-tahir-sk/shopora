@@ -65,6 +65,16 @@ export async function POST(req: Request) {
           data: {
             paymentStatus: "PAID",
             orderStatus: "CONFIRMED",
+            ...(order.orderStatus !== "CONFIRMED"
+              ? {
+                  statusHistory: {
+                    create: {
+                      status: "CONFIRMED",
+                      note: "Payment confirmed via Razorpay webhook",
+                    },
+                  },
+                }
+              : {}),
           },
           include: {
             items: { include: { product: true } },

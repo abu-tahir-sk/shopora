@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WishlistButton } from "./wishlist-button";
 import { QuickAddButton } from "./quick-add-button";
+import { CompareButton } from "./compare-button";
 import type { Product, ProductImage } from "@prisma/client";
 
 type ProductWithImages = Product & {
@@ -70,6 +71,20 @@ export function ProductCard({ product, className, isWishlisted = false }: Produc
             initialIsWishlisted={isWishlisted}
             className="h-8 w-8 rounded-full bg-white/95 dark:bg-card/95 hover:bg-white text-foreground shadow-sm border border-border/60 hover:scale-110 transition-all"
             iconClassName="h-4 w-4"
+          />
+        </div>
+
+        {/* Bottom-Left Compare Toggle */}
+        <div className="absolute bottom-2.5 left-2.5 z-20">
+          <CompareButton
+            product={{
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              price: product.price,
+              image: primaryImage,
+              brand: product.brand,
+            }}
           />
         </div>
 

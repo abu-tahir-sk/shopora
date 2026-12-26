@@ -11,6 +11,12 @@ import { Star, Truck, ShieldCheck, ChevronRight } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductDescription, getProductSummary } from "@/components/product/product-description";
+import { PincodeChecker } from "@/components/product/pincode-checker";
+import { EmiCalculator } from "@/components/product/emi-calculator";
+import { WhatsAppProductButton } from "@/components/whatsapp/whatsapp-product-button";
+import { RecentlyViewed } from "@/components/product/recently-viewed";
+import { RecentlyViewedTracker } from "@/components/product/recently-viewed-tracker";
+import { extractProductSpecs } from "@/lib/product-specs";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const p = await params;
@@ -47,7 +53,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) {
     notFound();
   }
-  
+
+  const specs = extractProductSpecs({
+    description: product.description,
+    variants: product.variants,
+  });
+
   let isWishlisted = false;
   if (session?.user?.id) {
     const w = await db.wishlist.findUnique({
@@ -70,6 +81,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="bg-background min-h-screen">
+      <RecentlyViewedTracker productId={product.id} />
       {/* Breadcrumb */}
       <div className="container mx-auto px-4 md:px-8 py-4 flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-widest">
         <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
@@ -101,15 +113,28 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {product.name}
               </h1>
               
-              <div className="flex items-center gap-4 mb-6">
-                <span className="text-2xl font-light tracking-tight">
-                  ₹{product.price.toLocaleString("en-IN")}
-                </span>
-                {product.comparePrice && (
-                  <span className="text-lg text-muted-foreground line-through decoration-1">
-                    ₹{product.comparePrice.toLocaleString("en-IN")}
+              <div className="mb-6 space-y-2.5">
+                <div className="flex items-center gap-4 flex-wrap">
+                  <span className="text-2xl font-light tracking-tight">
+                    ₹{product.price.toLocaleString("en-IN")}
                   </span>
-                )}
+                  {product.comparePrice && product.comparePrice > product.price && (
+                    <>
+                      <span className="text-lg text-muted-foreground line-through decoration-1">
+                        ₹{product.comparePrice.toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 rounded-md px-2 py-0.5">
+                        {Math.round(
+                          ((product.comparePrice - product.price) / product.comparePrice) * 100
+                        )}
+                        % OFF
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="font-medium">
+                  <EmiCalculator price={product.price} productName={product.name} />
+                </div>
               </div>
 
               {product.rating > 0 && (
@@ -162,7 +187,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               )}
 
               {/* Add to Cart */}
-              <div className="flex flex-col gap-4 mb-10 pt-4 border-t border-border">
+              <div className="flex flex-col gap-3.5 mb-10 pt-4 border-t border-border">
                 <div className="flex items-center gap-4">
                   <div className="flex-1">
                     <AddToCartButton 
@@ -178,10 +203,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   </div>
                   <WishlistButton productId={product.id} initialIsWishlisted={isWishlisted} />
                 </div>
+
+                <PincodeChecker productId={product.id} />
+
+                <WhatsAppProductButton
+                  productName={product.name}
+                  price={product.price}
+                  slug={product.slug}
+                />
+
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <Truck className="h-4 w-4" />
-                    <span>Free shipping over ₹999</span>
+                    <span>Free shipping over ₹9,999</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4" />
@@ -205,18 +239,51 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </details>
                 <details className="group border-b border-border">
                   <summary className="flex cursor-pointer list-none items-center justify-between py-5 font-medium uppercase tracking-widest">
-                    <span>Dimensions</span>
+                    <span>Dimensions &amp; Specifications</span>
                     <span className="transition group-open:rotate-180">
                       <ChevronDownIcon />
                     </span>
                   </summary>
                   <div className="pb-5 font-light text-muted-foreground">
                     <ul className="space-y-2">
-                      <li>Width: 215 cm</li>
-                      <li>Depth: 90 cm</li>
-                      <li>Height: 75 cm</li>
-                      <li>Seat Height: 42 cm</li>
+                      {specs.dimensions !== "—" && (
+                        <li>
+                          <span className="font-medium text-foreground">Dimensions:</span>{" "}
+                          {specs.dimensions}
+                        </li>
+                      )}
+                      {specs.size !== "—" && (
+                        <li>
+                          <span className="font-medium text-foreground">Size / Configuration:</span>{" "}
+                          {specs.size}
+                        </li>
+                      )}
+                      {specs.material !== "—" && (
+                        <li>
+                          <span className="font-medium text-foreground">Material:</span>{" "}
+                          {specs.material}
+                        </li>
+                      )}
+                      {specs.color !== "—" && (
+                        <li>
+                          <span className="font-medium text-foreground">Colour:</span> {specs.color}
+                        </li>
+                      )}
+                      <li>
+                        <span className="font-medium text-foreground">Warranty:</span>{" "}
+                        {specs.warranty}
+                      </li>
+                      <li>
+                        <span className="font-medium text-foreground">Assembly:</span> Free
+                        professional installation &amp; assembly on delivery
+                      </li>
                     </ul>
+                    {specs.dimensions === "—" && (
+                      <p className="mt-3 text-xs">
+                        Need exact measurements? Chat with our concierge on WhatsApp for a detailed
+                        spec sheet.
+                      </p>
+                    )}
                   </div>
                 </details>
                 <details className="group border-b border-border">
@@ -241,6 +308,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <div className="container mx-auto px-4 md:px-8 pb-24 max-w-7xl">
         <ProductReviews productId={product.id} reviews={product.reviews as any} />
       </div>
+
+      {/* Recently Viewed Products */}
+      <RecentlyViewed
+        excludeId={product.id}
+        title="Recently Viewed"
+        subtitle="The pieces you explored before this one — ready when you are."
+      />
 
       {/* Related Products */}
       {relatedProducts.length > 0 && (

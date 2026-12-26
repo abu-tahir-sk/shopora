@@ -11,6 +11,7 @@ import { FlashDealBanner } from "@/components/home/flash-deal-banner";
 import { ShopTheLook } from "@/components/home/shop-the-look";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { CraftsmanshipStory } from "@/components/home/craftsmanship-story";
+import { RecentlyViewed } from "@/components/product/recently-viewed";
 
 export const metadata = {
   title: "Shopora | Modern Living, Artisanal Furniture & Architectural Decor",
@@ -184,6 +185,11 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {/* ========================================================
+          7.5 RECENTLY VIEWED PRODUCTS (local browsing history)
+          ======================================================== */}
+      <RecentlyViewed />
 
       {/* ========================================================
           8. SECTION 8: CUSTOMER REVIEWS & SOCIAL PROOF WALL

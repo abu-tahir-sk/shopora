@@ -47,11 +47,26 @@ export async function POST(req: Request) {
     });
 
     // Update order
+    const existingOrder = await db.order.findUnique({
+      where: { id: orderId },
+      select: { orderStatus: true },
+    });
+
     const updatedOrder = await db.order.update({
       where: { id: orderId },
       data: {
         paymentStatus: "PAID",
         orderStatus: "CONFIRMED",
+        ...(existingOrder && existingOrder.orderStatus !== "CONFIRMED"
+          ? {
+              statusHistory: {
+                create: {
+                  status: "CONFIRMED",
+                  note: "Online payment verified",
+                },
+              },
+            }
+          : {}),
       },
       include: {
         items: {

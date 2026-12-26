@@ -9,19 +9,24 @@ import {
   ChevronLeft,
   Package,
   FileText,
-  Clock,
-  Truck,
-  CheckCircle2,
-  AlertCircle,
-  CreditCard,
   MapPin,
   HelpCircle,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { OrderStatus } from "@prisma/client";
 import { CancelOrderButton } from "@/components/orders/cancel-order-button";
+import { OrderTimeline } from "@/components/orders/order-timeline";
+import { ReturnRequestDialog } from "@/components/orders/return-request-dialog";
+import { ReturnRequestStatus } from "@/components/orders/return-request-status";
+import {
+  CANCELLABLE_STATUSES,
+  RETURN_WINDOW_DAYS,
+  getReturnEligibility,
+} from "@/lib/orders";
+import { getWhatsAppUrl } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-widget";
 
 export const metadata: Metadata = {
   title: "Order Details | Shopora",
@@ -52,6 +57,8 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
       },
       address: true,
       payment: true,
+      statusHistory: { orderBy: { createdAt: "asc" } },
+      returnRequests: { orderBy: { createdAt: "desc" } },
     },
   });
 
@@ -60,22 +67,19 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
   }
 
   const formattedDate = format(new Date(order.createdAt), "dd MMM yyyy, hh:mm a");
+  const canCancel = CANCELLABLE_STATUSES.includes(order.orderStatus);
+  const returnEligibility = getReturnEligibility(order);
+  const activeReturnRequest = order.returnRequests.find(
+    (request) => request.status === "PENDING" || request.status === "APPROVED"
+  );
+  const canRequestReturn =
+    order.orderStatus === OrderStatus.DELIVERED &&
+    returnEligibility.withinWindow &&
+    !activeReturnRequest;
 
-  const STATUS_STEPS = [
-    { status: OrderStatus.CONFIRMED, label: "Confirmed", icon: Clock },
-    { status: OrderStatus.PROCESSING, label: "Processing", icon: Package },
-    { status: OrderStatus.SHIPPED, label: "Shipped", icon: Truck },
-    { status: OrderStatus.DELIVERED, label: "Delivered", icon: CheckCircle2 },
-  ];
-
-  const getStepIndex = (status: OrderStatus) => {
-    if (status === OrderStatus.CANCELLED) return -1;
-    if (status === OrderStatus.PENDING) return 0;
-    if (status === OrderStatus.OUT_FOR_DELIVERY) return 2.5;
-    return STATUS_STEPS.findIndex((s) => s.status === status);
-  };
-
-  const currentStep = getStepIndex(order.orderStatus);
+  const orderWhatsAppUrl = getWhatsAppUrl(
+    `Hi Shopora! I need help with my order #${order.orderNumber}.`
+  );
 
   return (
     <div className="bg-background min-h-screen py-10 pb-24 text-foreground">
@@ -89,8 +93,8 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
             <ChevronLeft className="h-4 w-4 mr-1" />
             Back to All Orders
           </Link>
-          <div className="flex items-center gap-2">
-            {(order.orderStatus === OrderStatus.PENDING || order.orderStatus === OrderStatus.CONFIRMED) && (
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {canCancel && (
               <CancelOrderButton orderId={order.id} orderNumber={order.orderNumber} />
             )}
             <Button asChild variant="outline" size="sm" className="rounded-full text-xs gap-1.5">
@@ -131,62 +135,65 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
           </div>
         </div>
 
-        {/* Visual Progress Stepper (Only if not cancelled) */}
-        {order.orderStatus !== OrderStatus.CANCELLED ? (
-          <div className="border border-border bg-card rounded-2xl p-6 md:p-8 mb-8">
-            <h2 className="text-xs uppercase tracking-widest font-semibold text-muted-foreground mb-6">
-              Delivery Progress
-            </h2>
-            <div className="relative flex items-center justify-between">
-              {/* Background Line */}
-              <div className="absolute top-1/2 left-0 w-full -translate-y-1/2 h-0.5 bg-secondary -z-0" />
-              {/* Active Fill Line */}
-              <div
-                className="absolute top-1/2 left-0 -translate-y-1/2 h-0.5 bg-brand transition-all duration-500 -z-0"
-                style={{
-                  width: `${Math.min(100, Math.max(0, (currentStep / (STATUS_STEPS.length - 1)) * 100))}%`,
-                }}
-              />
+        {/* Visual Tracking Timeline */}
+        <OrderTimeline
+          orderStatus={order.orderStatus}
+          createdAt={order.createdAt}
+          updatedAt={order.updatedAt}
+          history={order.statusHistory}
+          cancelReason={order.cancelReason}
+          cancelledAt={order.cancelledAt}
+        />
 
-              {STATUS_STEPS.map((step, idx) => {
-                const Icon = step.icon;
-                const isCompleted = idx <= currentStep;
-                const isCurrent = idx === Math.floor(currentStep);
-
-                return (
-                  <div key={step.status} className="flex flex-col items-center relative z-10">
-                    <div
-                      className={cn(
-                        "h-10 w-10 rounded-full flex items-center justify-center border-2 transition-all",
-                        isCompleted
-                          ? "bg-brand text-brand-foreground border-brand"
-                          : "bg-card text-muted-foreground border-border"
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <span
-                      className={cn(
-                        "mt-2 text-[11px] uppercase tracking-wider font-medium text-center",
-                        isCurrent ? "text-brand font-semibold" : isCompleted ? "text-foreground" : "text-muted-foreground"
-                      )}
-                    >
-                      {step.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="border border-destructive/20 bg-destructive/5 rounded-2xl p-6 mb-8 flex items-center gap-3 text-destructive">
-            <AlertCircle className="h-5 w-5" />
-            <div>
-              <p className="font-semibold text-sm">Order Cancelled</p>
-              <p className="text-xs text-muted-foreground">This order was cancelled and will not be delivered.</p>
-            </div>
+        {/* Return & Replacement Requests */}
+        {order.returnRequests.length > 0 && (
+          <div className="mb-8 space-y-4">
+            {order.returnRequests.map((request) => (
+              <ReturnRequestStatus key={request.id} request={request} />
+            ))}
           </div>
         )}
+
+        {canRequestReturn && (
+          <div className="mb-8 border border-border rounded-2xl p-5 md:p-6 bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                <RotateCcw className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Not completely satisfied? We&apos;re here to help.
+                </p>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  Request a return or replacement within {RETURN_WINDOW_DAYS} days of delivery.
+                  {returnEligibility.deadline && (
+                    <>
+                      {" "}
+                      Return window closes on{" "}
+                      <span className="font-medium text-foreground">
+                        {format(returnEligibility.deadline, "dd MMM yyyy")}
+                      </span>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <ReturnRequestDialog orderId={order.id} orderNumber={order.orderNumber} />
+          </div>
+        )}
+
+        {order.orderStatus === OrderStatus.DELIVERED &&
+          !returnEligibility.withinWindow &&
+          !activeReturnRequest && (
+            <div className="mb-8 rounded-2xl border border-border bg-secondary/30 px-5 py-4 text-xs text-muted-foreground">
+              The {RETURN_WINDOW_DAYS}-day return window for this order has closed
+              {returnEligibility.deadline
+                ? ` on ${format(returnEligibility.deadline, "dd MMM yyyy")}`
+                : ""}
+              . For damaged or defective items, please reach out to our concierge on WhatsApp.
+            </div>
+          )}
 
         {/* Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -322,9 +329,20 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
               <p className="text-xs text-muted-foreground">
                 Our support concierge is available 24/7 to resolve queries or handle returns.
               </p>
-              <Button asChild variant="outline" size="sm" className="rounded-full text-xs mt-2">
-                <Link href="/contact">Contact Concierge</Link>
-              </Button>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+                <a
+                  href={orderWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#25D366] hover:bg-[#1ebe5b] text-white text-xs font-semibold px-4 h-9 transition-colors"
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5" />
+                  Chat on WhatsApp
+                </a>
+                <Button asChild variant="outline" size="sm" className="rounded-full text-xs">
+                  <Link href="/contact">Contact Concierge</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

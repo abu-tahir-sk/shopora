@@ -1,6 +1,8 @@
 import { Metadata } from "next";
 import { Mail, Phone, MapPin, Clock, MessageSquareQuote } from "lucide-react";
 import { ContactForm } from "./contact-form";
+import { getWhatsAppUrl } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-widget";
 
 export const metadata: Metadata = {
   title: "Contact Us | Shopora",
@@ -70,6 +72,34 @@ export default function ContactPage() {
                   </div>
                 );
               })}
+            </div>
+
+            <div className="p-5 rounded-2xl border border-emerald-600/25 bg-emerald-500/[0.05] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="h-10 w-10 rounded-xl bg-[#25D366]/15 flex items-center justify-center shrink-0 text-[#128C7E] dark:text-emerald-400">
+                  <WhatsAppIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Chat with us on WhatsApp
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                    Get instant answers on delivery, assembly, EMI and order tracking.
+                    Typically replies within minutes.
+                  </p>
+                </div>
+              </div>
+              <a
+                href={getWhatsAppUrl(
+                  "Hi Shopora! I'd like to get in touch with your design concierge."
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1ebe5b] text-white text-xs font-semibold uppercase tracking-wider px-5 h-10 shrink-0 transition-colors"
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+                Start Chat
+              </a>
             </div>
 
             <div className="p-6 rounded-2xl bg-secondary/30 border border-border mt-8">

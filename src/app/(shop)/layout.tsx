@@ -1,5 +1,7 @@
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { FloatingCompareBar } from "@/components/product/floating-compare-bar";
+import { WhatsAppWidget } from "@/components/whatsapp/whatsapp-widget";
 
 export default function ShopLayout({
   children,
@@ -11,6 +13,8 @@ export default function ShopLayout({
       <Navbar />
       <main className="flex-1">{children}</main>
       <Footer />
+      <FloatingCompareBar />
+      <WhatsAppWidget />
     </div>
   );
 }

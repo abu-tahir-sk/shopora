@@ -3,6 +3,11 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import {
+  CANCELLABLE_STATUSES,
+  RETURN_WINDOW_DAYS,
+  getReturnEligibility,
+} from "@/lib/orders";
 
 export async function cancelOrderAction(orderId: string, reason?: string) {
   try {
@@ -28,13 +33,19 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
       return { error: "Unauthorized to cancel this order." };
     }
 
-    // Only PENDING or CONFIRMED orders can be cancelled by customer
-    const cancellableStatuses = ["PENDING", "CONFIRMED"];
-    if (!cancellableStatuses.includes(order.orderStatus)) {
+    // Customers can cancel any time before the order is shipped
+    if (!CANCELLABLE_STATUSES.includes(order.orderStatus)) {
+      if (order.orderStatus === "CANCELLED") {
+        return { error: "This order has already been cancelled." };
+      }
       return {
-        error: `Cannot cancel an order that is already ${order.orderStatus.toLowerCase()}. Please contact concierge support.`,
+        error: `This order is already ${order.orderStatus
+          .toLowerCase()
+          .replace(/_/g, " ")} and can no longer be cancelled. You can request a return after delivery.`,
       };
     }
+
+    const cleanReason = (reason || "").trim().slice(0, 300) || "Customer requested cancellation";
 
     // Execute cancellation & stock restoration in a transaction
     await db.$transaction(async (tx) => {
@@ -44,6 +55,16 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
         data: {
           orderStatus: "CANCELLED",
           paymentStatus: order.paymentStatus === "PAID" ? "REFUNDED" : order.paymentStatus,
+          cancelReason: cleanReason,
+          cancelledAt: new Date(),
+        },
+      });
+
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId,
+          status: "CANCELLED",
+          note: `Cancelled by ${session.user.role === "ADMIN" ? "admin" : "customer"}: ${cleanReason}`,
         },
       });
 
@@ -68,7 +89,7 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
                 previousStock: currentVariant.stock,
                 changedAmount: item.quantity,
                 newStock: restoredStock,
-                reason: `Customer Order #${order.orderNumber} Cancelled: ${reason || "Customer requested"}`,
+                reason: `Customer Order #${order.orderNumber} Cancelled: ${cleanReason}`,
                 userId: session.user.id,
               },
             });
@@ -92,7 +113,7 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
                 previousStock: currentProduct.stock,
                 changedAmount: item.quantity,
                 newStock: restoredStock,
-                reason: `Customer Order #${order.orderNumber} Cancelled: ${reason || "Customer requested"}`,
+                reason: `Customer Order #${order.orderNumber} Cancelled: ${cleanReason}`,
                 userId: session.user.id,
               },
             });
@@ -104,11 +125,108 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
     revalidatePath(`/orders/${orderId}`);
     revalidatePath("/orders");
     revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${orderId}`);
     revalidatePath("/admin/inventory");
 
     return { success: true };
   } catch (error) {
     console.error("Failed to cancel order:", error);
     return { error: "An unexpected error occurred while cancelling your order." };
+  }
+}
+
+export interface ReturnRequestInput {
+  orderId: string;
+  type: "RETURN" | "REPLACEMENT";
+  reason: string;
+  description?: string;
+  images?: string[];
+}
+
+export async function submitReturnRequestAction(input: ReturnRequestInput) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return { error: "Please log in to request a return or replacement." };
+    }
+
+    const type = input.type === "REPLACEMENT" ? "REPLACEMENT" : "RETURN";
+    const reason = (input.reason || "").trim();
+    const description = (input.description || "").trim().slice(0, 1000);
+    const images = Array.isArray(input.images)
+      ? input.images
+          .filter(
+            (url): url is string =>
+              typeof url === "string" &&
+              (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/api/uploads/"))
+          )
+          .slice(0, 4)
+      : [];
+
+    if (reason.length < 3) {
+      return { error: "Please select a reason for your request." };
+    }
+
+    const order = await db.order.findUnique({
+      where: { id: input.orderId },
+      include: {
+        statusHistory: { orderBy: { createdAt: "asc" } },
+        returnRequests: { orderBy: { createdAt: "desc" } },
+      },
+    });
+
+    if (!order) {
+      return { error: "Order not found." };
+    }
+
+    if (order.userId !== session.user.id) {
+      return { error: "You can only request a return for your own orders." };
+    }
+
+    if (order.orderStatus !== "DELIVERED") {
+      return {
+        error: "Returns and replacements can only be requested after the order is delivered.",
+      };
+    }
+
+    const eligibility = getReturnEligibility(order);
+    if (!eligibility.withinWindow) {
+      return {
+        error: `The ${RETURN_WINDOW_DAYS}-day return window for this order has closed. Please contact support for assistance.`,
+      };
+    }
+
+    const activeRequest = order.returnRequests.find(
+      (request) => request.status === "PENDING" || request.status === "APPROVED"
+    );
+    if (activeRequest) {
+      return {
+        error:
+          activeRequest.status === "APPROVED"
+            ? "A return/replacement request for this order has already been approved."
+            : "You already have a pending return/replacement request for this order.",
+      };
+    }
+
+    const request = await db.returnRequest.create({
+      data: {
+        orderId: order.id,
+        userId: session.user.id,
+        type,
+        reason: reason.slice(0, 150),
+        description: description || null,
+        images,
+      },
+    });
+
+    revalidatePath(`/orders/${order.id}`);
+    revalidatePath("/orders");
+    revalidatePath("/admin/returns");
+    revalidatePath(`/admin/orders/${order.id}`);
+
+    return { success: true, requestId: request.id };
+  } catch (error) {
+    console.error("Failed to submit return request:", error);
+    return { error: "Could not submit your request right now. Please try again." };
   }
 }

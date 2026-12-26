@@ -32,6 +32,10 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           },
         },
         items: true,
+        returnRequests: {
+          where: { status: "PENDING" },
+          select: { id: true },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -83,7 +87,20 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           <tbody className="divide-y">
             {orders.map((order) => (
               <tr key={order.id} className="hover:bg-muted/30 transition-colors">
-                <td className="px-6 py-4 font-medium">#{order.id.slice(-6).toUpperCase()}</td>
+                <td className="px-6 py-4 font-medium">
+                  <div className="flex items-center gap-2">
+                    <span>#{order.orderNumber || order.id.slice(-6).toUpperCase()}</span>
+                    {order.returnRequests.length > 0 && (
+                      <Link
+                        href={`/admin/returns?status=PENDING`}
+                        title="Pending return request"
+                        className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                      >
+                        Return
+                      </Link>
+                    )}
+                  </div>
+                </td>
                 <td className="px-6 py-4 text-muted-foreground">
                   {format(new Date(order.createdAt), "MMM d, yyyy")}
                 </td>

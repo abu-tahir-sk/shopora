@@ -13,7 +13,8 @@ import {
   MessageSquare,
   ClipboardList,
   Mail,
-  Inbox
+  Inbox,
+  RotateCcw
 } from "lucide-react";
 
 const navItems = [
@@ -21,6 +22,7 @@ const navItems = [
   { name: "Products", href: "/admin/products", icon: Package },
   { name: "Inventory", href: "/admin/inventory", icon: ClipboardList },
   { name: "Orders", href: "/admin/orders", icon: ShoppingCart },
+  { name: "Returns", href: "/admin/returns", icon: RotateCcw },
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Inquiries", href: "/admin/messages", icon: Inbox },
   { name: "Subscribers", href: "/admin/subscribers", icon: Mail },

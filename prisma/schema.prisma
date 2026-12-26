@@ -36,6 +36,17 @@ enum DiscountType {
   FREE_SHIPPING
 }
 
+enum ReturnType {
+  RETURN
+  REPLACEMENT
+}
+
+enum ReturnStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -57,6 +68,7 @@ model User {
   wishlist      Wishlist[]
   cart          Cart?
   inventoryTransactions InventoryTransaction[]
+  returnRequests ReturnRequest[]
 }
 
 model Account {
@@ -176,11 +188,46 @@ model Order {
   orderStatus       OrderStatus   @default(PENDING)
   shippingAddressId String
   address           Address       @relation(fields: [shippingAddressId], references: [id])
+  cancelReason      String?
+  cancelledAt       DateTime?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
   items             OrderItem[]
   payment           Payment?
+  statusHistory     OrderStatusHistory[]
+  returnRequests    ReturnRequest[]
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+}
+
+model ReturnRequest {
+  id          String       @id @default(cuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        ReturnType   @default(RETURN)
+  reason      String
+  description String?      @db.Text
+  images      String[]     @default([])
+  status      ReturnStatus @default(PENDING)
+  adminNote   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
 }
 
 model OrderItem {
@@ -299,5 +346,12 @@ model ContactMessage {
   status      String   @default("UNREAD")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model UploadedImage {
+  id        String   @id
+  mimeType  String
+  data      String   @db.Text
+  createdAt DateTime @default(now())
 }
 

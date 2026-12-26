@@ -157,6 +157,12 @@ export async function POST(req: Request) {
           items: {
             create: orderItemsData,
           },
+          statusHistory: {
+            create: {
+              status: "CONFIRMED",
+              note: "Order placed with Cash on Delivery",
+            },
+          },
         },
         include: {
           items: {
@@ -287,6 +293,12 @@ export async function POST(req: Request) {
         paymentStatus: "PENDING",
         items: {
           create: orderItemsData,
+        },
+        statusHistory: {
+          create: {
+            status: "PENDING",
+            note: "Order placed, awaiting online payment",
+          },
         },
       },
     });
