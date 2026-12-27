@@ -49,7 +49,7 @@ export function UserAccountNav({ user }: UserAccountNavProps) {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60 p-1.5" align="end">
-        {/* User Profile  */}
+        {/* User Profile Card */}
         <div className="flex items-center gap-3 p-2.5 bg-secondary/30 rounded-md mb-1">
           <Avatar className="h-9 w-9 border border-border">
             <AvatarImage src={user.image || ""} alt={user.name || "User"} />
