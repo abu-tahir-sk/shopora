@@ -13,10 +13,16 @@ import {
   Truck, 
   RotateCcw,
   Tag,
-  Loader2
+  Loader2,
+  Sparkles
 } from "lucide-react";
 import { useCart } from "@/store/use-cart";
 import { formatPrice } from "@/lib/utils";
+import {
+  calculateBundleDiscount,
+  type BundleConfig,
+  type BundleOfferSettings,
+} from "@/lib/bundle-calculator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -25,9 +31,15 @@ import { useMounted } from "@/hooks/use-mounted";
 
 interface CartClientProps {
   isLoggedIn: boolean;
+  bundleConfigs: BundleConfig[];
+  bundleSettings: BundleOfferSettings;
 }
 
-export function CartClient({ isLoggedIn }: CartClientProps) {
+export function CartClient({
+  isLoggedIn,
+  bundleConfigs,
+  bundleSettings,
+}: CartClientProps) {
   const { items, updateQuantity, removeItem, totalPrice } = useCart();
   const isMounted = useMounted();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -57,9 +69,19 @@ export function CartClient({ isLoggedIn }: CartClientProps) {
 
   // Discount calculation
   const discount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+  const bundlePricing = calculateBundleDiscount(
+    items,
+    bundleConfigs,
+    bundleSettings
+  );
+  const bundleDiscount = bundlePricing.discountAmount;
+  const distinctProductCount = new Set(items.map((item) => item.productId)).size;
+  const fallbackPiecesNeeded = bundleSettings.autoFallbackEnabled
+    ? Math.max(bundleSettings.fallbackMinItems - distinctProductCount, 0)
+    : 0;
 
   const shipping = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 250;
-  const total = Math.max(subtotal - discount + shipping, 0);
+  const total = Math.max(subtotal - bundleDiscount - discount + shipping, 0);
 
   const handleQuantity = async (id: string, qty: number) => {
     setUpdatingId(id);
@@ -288,10 +310,34 @@ export function CartClient({ isLoggedIn }: CartClientProps) {
               <span className="text-foreground font-medium">{formatPrice(subtotal)}</span>
             </div>
 
+            {bundleDiscount > 0 && (
+              <div className="flex justify-between text-brand font-medium">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  {bundlePricing.appliedBundle?.label || "Room Bundle"}
+                </span>
+                <span>-{formatPrice(bundleDiscount)}</span>
+              </div>
+            )}
+
             {discount > 0 && (
               <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                <span>Discount</span>
+                <span>Coupon ({appliedCoupon?.code})</span>
                 <span>-{formatPrice(discount)}</span>
+              </div>
+            )}
+
+            {bundleDiscount === 0 && fallbackPiecesNeeded > 0 && (
+              <div className="flex items-start gap-2 rounded-lg border border-brand/25 bg-brand/5 p-3 text-[11px] text-muted-foreground">
+                <Sparkles className="h-3.5 w-3.5 text-brand shrink-0 mt-0.5" />
+                <span>
+                  Add {fallbackPiecesNeeded} more{" "}
+                  {fallbackPiecesNeeded === 1 ? "piece" : "pieces"} to unlock{" "}
+                  <strong className="text-foreground">
+                    {bundleSettings.fallbackDiscountPercent}% Room Bundle savings
+                  </strong>
+                  .
+                </span>
               </div>
             )}
 

@@ -89,6 +89,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <span>Subtotal</span>
             <span>₹{order.subtotal.toLocaleString("en-IN")}</span>
           </div>
+          {order.bundleDiscount > 0 && (
+            <div className="flex justify-between text-green-600">
+              <span>Room Bundle{order.bundleName ? ` (${order.bundleName})` : ""}</span>
+              <span>-₹{order.bundleDiscount.toLocaleString("en-IN")}</span>
+            </div>
+          )}
           {order.discount > 0 && (
             <div className="flex justify-between text-green-600">
               <span>Discount {order.couponCode ? `(${order.couponCode})` : ""}</span>

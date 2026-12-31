@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
+import { notifyBackInStock } from "@/lib/stock-alerts";
 
 const VALID_ORDER_STATUSES: OrderStatus[] = [
   "PENDING",
@@ -30,6 +31,12 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
   const orderStatus = rawStatus as OrderStatus;
   const adminNote = ((formData.get("note") as string) || "").trim().slice(0, 250);
 
+  const stockTransitions: Array<{
+    productId: string;
+    previousStock: number;
+    newStock: number;
+  }> = [];
+
   await db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
@@ -49,10 +56,24 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
             data: { stock: { increment: item.quantity } },
           });
         } else {
+          const currentProduct = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { stock: true },
+          });
           await tx.product.update({
             where: { id: item.productId },
             data: { stock: { increment: item.quantity } },
           });
+          if (currentProduct) {
+            const newStock = currentProduct.stock + item.quantity;
+            if (currentProduct.stock <= 0 && newStock > 0) {
+              stockTransitions.push({
+                productId: item.productId,
+                previousStock: currentProduct.stock,
+                newStock,
+              });
+            }
+          }
         }
       }
     }
@@ -96,9 +117,18 @@ export async function updateOrderStatus(orderId: string, formData: FormData) {
     });
   });
 
+  for (const transition of stockTransitions) {
+    await notifyBackInStock(
+      transition.productId,
+      transition.previousStock,
+      transition.newStock
+    );
+  }
+
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/admin/inventory");
+  revalidatePath("/admin/stock-alerts");
   // Also revalidate user's order history
   revalidatePath("/orders");
   revalidatePath(`/orders/${orderId}`);

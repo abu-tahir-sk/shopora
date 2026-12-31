@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { productSchema } from "@/lib/validations/product";
 import { notifySubscribersAboutProduct } from "@/lib/subscriber-notifications";
+import { notifyBackInStock, notifyPriceDrop } from "@/lib/stock-alerts";
 
 export async function createProduct(formData: FormData) {
   const session = await auth();
@@ -141,6 +142,15 @@ export async function updateProduct(id: string, formData: FormData) {
 
   const data = validationResult.data;
 
+  const previousProduct = await db.product.findUnique({
+    where: { id },
+    select: { price: true, stock: true },
+  });
+
+  if (!previousProduct) {
+    throw new Error("Product not found");
+  }
+
   let slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "");
   
   const existing = await db.product.findUnique({ where: { slug } });
@@ -182,8 +192,21 @@ export async function updateProduct(id: string, formData: FormData) {
     },
   });
 
+  // Trigger customer alerts for restocks and price drops
+  if (data.isActive) {
+    try {
+      await Promise.allSettled([
+        notifyBackInStock(id, previousProduct.stock, data.stock),
+        notifyPriceDrop(id, previousProduct.price, data.price),
+      ]);
+    } catch (alertError) {
+      console.warn("Stock/price alert notification failed:", alertError);
+    }
+  }
+
   revalidatePath("/admin/products");
   revalidatePath(`/products`);
   revalidatePath(`/product/${slug}`);
+  revalidatePath("/admin/stock-alerts");
   return { success: true };
 }

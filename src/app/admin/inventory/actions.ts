@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
+import { notifyBackInStock } from "@/lib/stock-alerts";
 
 export async function adjustInventory(
   type: "product" | "variant",
@@ -17,7 +18,7 @@ export async function adjustInventory(
 
   if (adjustment === 0) return;
 
-  await db.$transaction(async (tx) => {
+  const transition = await db.$transaction(async (tx) => {
     let currentStock = 0;
     let productId = "";
     let variantId = null;
@@ -45,6 +46,8 @@ export async function adjustInventory(
           userId: session.user.id,
         },
       });
+
+      return { type, productId, previousStock: currentStock, newStock };
     } else {
       const variant = await tx.productVariant.findUnique({
         where: { id },
@@ -73,11 +76,27 @@ export async function adjustInventory(
           userId: session.user.id,
         },
       });
+
+      return { type, productId, previousStock: currentStock, newStock };
     }
   });
 
+  // Notify back-in-stock requesters when a product (base stock) is restocked
+  if (
+    transition.type === "product" &&
+    transition.previousStock <= 0 &&
+    transition.newStock > 0
+  ) {
+    await notifyBackInStock(
+      transition.productId,
+      transition.previousStock,
+      transition.newStock
+    );
+  }
+
   revalidatePath("/admin/inventory");
   revalidatePath("/admin/products");
+  revalidatePath("/admin/stock-alerts");
 }
 
 export async function updateThreshold(

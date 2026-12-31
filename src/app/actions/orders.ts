@@ -8,6 +8,7 @@ import {
   RETURN_WINDOW_DAYS,
   getReturnEligibility,
 } from "@/lib/orders";
+import { notifyBackInStock } from "@/lib/stock-alerts";
 
 export async function cancelOrderAction(orderId: string, reason?: string) {
   try {
@@ -46,6 +47,11 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
     }
 
     const cleanReason = (reason || "").trim().slice(0, 300) || "Customer requested cancellation";
+    const stockTransitions: Array<{
+      productId: string;
+      previousStock: number;
+      newStock: number;
+    }> = [];
 
     // Execute cancellation & stock restoration in a transaction
     await db.$transaction(async (tx) => {
@@ -117,16 +123,33 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
                 userId: session.user.id,
               },
             });
+
+            if (currentProduct.stock <= 0 && restoredStock > 0) {
+              stockTransitions.push({
+                productId: item.productId,
+                previousStock: currentProduct.stock,
+                newStock: restoredStock,
+              });
+            }
           }
         }
       }
     });
+
+    for (const transition of stockTransitions) {
+      await notifyBackInStock(
+        transition.productId,
+        transition.previousStock,
+        transition.newStock
+      );
+    }
 
     revalidatePath(`/orders/${orderId}`);
     revalidatePath("/orders");
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${orderId}`);
     revalidatePath("/admin/inventory");
+    revalidatePath("/admin/stock-alerts");
 
     return { success: true };
   } catch (error) {

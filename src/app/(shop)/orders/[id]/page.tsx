@@ -268,9 +268,15 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                     {order.shipping === 0 ? "FREE" : `₹${order.shipping.toLocaleString("en-IN")}`}
                   </span>
                 </div>
-                {order.discount > 0 && (
+                {order.bundleDiscount > 0 && (
                   <div className="flex justify-between text-brand font-medium">
-                    <span>Discount</span>
+                    <span>Room Bundle{order.bundleName ? ` (${order.bundleName})` : ""}</span>
+                    <span>-₹{order.bundleDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+                {order.discount > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span>
                     <span>-₹{order.discount.toLocaleString("en-IN")}</span>
                   </div>
                 )}

@@ -17,6 +17,15 @@ import { WhatsAppProductButton } from "@/components/whatsapp/whatsapp-product-bu
 import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { RecentlyViewedTracker } from "@/components/product/recently-viewed-tracker";
 import { extractProductSpecs } from "@/lib/product-specs";
+import { getBundleSettings } from "@/lib/bundles";
+import {
+  RoomBundleSection,
+  type RoomBundleView,
+} from "@/components/product/room-bundle-section";
+import {
+  BackInStockNotify,
+  PriceDropAlertButton,
+} from "@/components/product/stock-alert-form";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const p = await params;
@@ -78,6 +87,116 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       images: { orderBy: { position: 'asc' }, take: 2 },
     },
   });
+
+  const currentUser = session?.user?.id
+    ? await db.user.findUnique({
+        where: { id: session.user.id },
+        select: { email: true, phone: true },
+      })
+    : null;
+  const defaultEmail = session?.user?.email || currentUser?.email || undefined;
+  const defaultPhone = currentUser?.phone || undefined;
+
+  // Complete the Look / Shop the Room bundle: curated first, then automatic fallback
+  const fallbackImage =
+    "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&q=80";
+  const mapBundleItem = (item: any) => ({
+    id: item.id,
+    name: item.name,
+    slug: item.slug,
+    price: item.price,
+    comparePrice: item.comparePrice ?? null,
+    image: item.images?.[0]?.url || fallbackImage,
+    brand: item.brand ?? null,
+    stock: item.stock,
+    categoryName: item.category?.name || "Furniture",
+  });
+
+  let roomBundle: RoomBundleView | null = null;
+  const [bundleSettings, curatedBundles] = await Promise.all([
+    getBundleSettings(),
+    db.roomBundle.findMany({
+      where: {
+        isActive: true,
+        items: { some: { productId: product.id } },
+      },
+      include: {
+        items: {
+          orderBy: { position: "asc" },
+          include: {
+            product: {
+              include: {
+                images: { orderBy: { position: "asc" }, take: 1 },
+                category: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    }),
+  ]);
+
+  const curatedBundle = curatedBundles
+    .map((bundle) => ({
+      ...bundle,
+      items: bundle.items.filter((item) => item.product.isActive),
+    }))
+    .filter((bundle) => bundle.items.length >= 2)
+    .sort((a, b) => b.items.length - a.items.length)[0];
+
+  if (curatedBundle) {
+    roomBundle = {
+      id: curatedBundle.id,
+      name: curatedBundle.name,
+      description: curatedBundle.description,
+      discountPercent: curatedBundle.discountPercent,
+      minItems: curatedBundle.minItems,
+      isAuto: false,
+      items: curatedBundle.items.map((item) => mapBundleItem(item.product)),
+    };
+  } else if (bundleSettings.autoFallbackEnabled) {
+    const candidates = await db.product.findMany({
+      where: {
+        id: { not: product.id },
+        isActive: true,
+        stock: { gt: 0 },
+      },
+      orderBy: [{ isFeatured: "desc" }, { rating: "desc" }, { createdAt: "desc" }],
+      take: 12,
+      include: {
+        images: { orderBy: { position: "asc" }, take: 1 },
+        category: true,
+      },
+    });
+
+    // Prefer pieces from other categories so the room feels complete
+    const complementary = [...candidates].sort(
+      (a, b) =>
+        Number(b.categoryId !== product.categoryId) -
+        Number(a.categoryId !== product.categoryId)
+    );
+    const suggestions = complementary.slice(
+      0,
+      Math.min(4, Math.max(bundleSettings.fallbackMinItems - 1, 2))
+    );
+
+    if (suggestions.length > 0) {
+      roomBundle = {
+        id: "auto-room-bundle",
+        name: `The ${product.category.name} Edit`,
+        description:
+          "Handpicked companions that pair beautifully with this piece — add the full set and save.",
+        discountPercent: bundleSettings.fallbackDiscountPercent,
+        minItems: bundleSettings.fallbackMinItems,
+        isAuto: true,
+        items: [
+          mapBundleItem(product),
+          ...suggestions.map((suggestion) => mapBundleItem(suggestion)),
+        ],
+      };
+    }
+  }
 
   return (
     <div className="bg-background min-h-screen">
@@ -204,6 +323,21 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   <WishlistButton productId={product.id} initialIsWishlisted={isWishlisted} />
                 </div>
 
+                {product.stock <= 0 ? (
+                  <BackInStockNotify
+                    productId={product.id}
+                    defaultEmail={defaultEmail}
+                    defaultPhone={defaultPhone}
+                  />
+                ) : (
+                  <PriceDropAlertButton
+                    productId={product.id}
+                    currentPrice={product.price}
+                    defaultEmail={defaultEmail}
+                    defaultPhone={defaultPhone}
+                  />
+                )}
+
                 <PincodeChecker productId={product.id} />
 
                 <WhatsAppProductButton
@@ -303,6 +437,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </div>
       </div>
+
+      {/* Complete the Look / Shop the Room */}
+      {roomBundle && (
+        <RoomBundleSection bundle={roomBundle} currentProductId={product.id} />
+      )}
 
       {/* Reviews */}
       <div className="container mx-auto px-4 md:px-8 pb-24 max-w-7xl">

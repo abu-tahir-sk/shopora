@@ -231,11 +231,23 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
             <div className="mt-6 pt-6 border-t space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span>₹{order.total.toFixed(2)}</span>
+                <span>₹{order.subtotal.toFixed(2)}</span>
               </div>
+              {order.bundleDiscount > 0 && (
+                <div className="flex justify-between text-sm text-brand">
+                  <span>Room Bundle{order.bundleName ? ` (${order.bundleName})` : ""}</span>
+                  <span>-₹{order.bundleDiscount.toFixed(2)}</span>
+                </div>
+              )}
+              {order.discount > 0 && (
+                <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
+                  <span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span>
+                  <span>-₹{order.discount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Shipping</span>
-                <span>Free</span>
+                <span>{order.shipping === 0 ? "Free" : `₹${order.shipping.toFixed(2)}`}</span>
               </div>
               <div className="flex justify-between font-medium text-lg pt-2 border-t">
                 <span>Total</span>

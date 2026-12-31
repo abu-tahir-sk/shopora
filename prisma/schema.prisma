@@ -47,6 +47,23 @@ enum ReturnStatus {
   REJECTED
 }
 
+enum StockAlertType {
+  BACK_IN_STOCK
+  PRICE_DROP
+}
+
+enum StockAlertChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum StockAlertStatus {
+  ACTIVE
+  NOTIFIED
+  FAILED
+  CANCELLED
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -69,6 +86,7 @@ model User {
   cart          Cart?
   inventoryTransactions InventoryTransaction[]
   returnRequests ReturnRequest[]
+  stockAlerts   StockAlert[]
 }
 
 model Account {
@@ -127,6 +145,8 @@ model Product {
   wishlist     Wishlist[]
   cartItems    CartItem[]
   inventoryTransactions InventoryTransaction[]
+  roomBundleItems RoomBundleItem[]
+  stockAlerts  StockAlert[]
 }
 
 model ProductImage {
@@ -180,6 +200,8 @@ model Order {
   user              User          @relation(fields: [userId], references: [id])
   subtotal          Float
   discount          Float         @default(0)
+  bundleDiscount    Float         @default(0)
+  bundleName        String?
   shipping          Float         @default(0)
   tax               Float         @default(0)
   total             Float
@@ -353,5 +375,62 @@ model UploadedImage {
   mimeType  String
   data      String   @db.Text
   createdAt DateTime @default(now())
+}
+
+model BundleSetting {
+  id                     String   @id @default("default")
+  autoFallbackEnabled    Boolean  @default(true)
+  fallbackDiscountPercent Float   @default(10)
+  fallbackMinItems       Int      @default(3)
+  updatedAt              DateTime @updatedAt
+}
+
+model RoomBundle {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  description     String?          @db.Text
+  discountPercent Float            @default(10)
+  minItems        Int              @default(3)
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  items           RoomBundleItem[]
+}
+
+model RoomBundleItem {
+  id        String     @id @default(cuid())
+  bundleId  String
+  bundle    RoomBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position  Int        @default(0)
+
+  @@unique([bundleId, productId])
+  @@index([productId])
+}
+
+model StockAlert {
+  id             String            @id @default(cuid())
+  productId      String
+  product        Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type           StockAlertType    @default(BACK_IN_STOCK)
+  channel        StockAlertChannel @default(EMAIL)
+  email          String?
+  phone          String?
+  priceAtRequest Float
+  status         StockAlertStatus  @default(ACTIVE)
+  notifiedAt     DateTime?
+  lastError      String?           @db.Text
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([productId, type, status])
+  @@index([status])
+  @@index([email])
+  @@index([phone])
 }
 

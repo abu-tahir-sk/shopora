@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import Razorpay from "razorpay";
 import { sendEmail } from "@/lib/resend";
 import { OrderConfirmationEmail } from "@/emails/order-confirmation";
+import { getActiveBundleOffers } from "@/lib/bundles";
+import { calculateBundleDiscount } from "@/lib/bundle-calculator";
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_mock",
@@ -78,6 +80,12 @@ export async function POST(req: Request) {
     let shipping = subtotal > 9999 ? 0 : 99; // Free shipping over 9999
     let discount = 0;
 
+    // Room bundle discount (recalculated securely from DB-configured bundles)
+    const { bundles, settings } = await getActiveBundleOffers();
+    const bundlePricing = calculateBundleDiscount(orderItemsData, bundles, settings);
+    const bundleDiscount = bundlePricing.discountAmount;
+    const bundleName = bundlePricing.appliedBundle?.label || null;
+
     // 2. Apply Coupon
     if (couponCode) {
       const coupon = await db.coupon.findUnique({ where: { code: couponCode } });
@@ -97,7 +105,7 @@ export async function POST(req: Request) {
       }
     }
 
-    let total = subtotal + shipping - discount;
+    let total = subtotal + shipping - discount - bundleDiscount;
     if (total < 0) total = 0;
 
     // 3. Resolve Address
@@ -147,6 +155,8 @@ export async function POST(req: Request) {
           userId: session.user.id,
           subtotal,
           discount,
+          bundleDiscount,
+          bundleName,
           shipping,
           tax: 0,
           total,
@@ -284,6 +294,8 @@ export async function POST(req: Request) {
         userId: session.user.id,
         subtotal,
         discount,
+        bundleDiscount,
+        bundleName,
         shipping,
         tax: 0,
         total,

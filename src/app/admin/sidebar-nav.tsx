@@ -14,7 +14,9 @@ import {
   ClipboardList,
   Mail,
   Inbox,
-  RotateCcw
+  RotateCcw,
+  Layers,
+  BellRing
 } from "lucide-react";
 
 const navItems = [
@@ -23,6 +25,8 @@ const navItems = [
   { name: "Inventory", href: "/admin/inventory", icon: ClipboardList },
   { name: "Orders", href: "/admin/orders", icon: ShoppingCart },
   { name: "Returns", href: "/admin/returns", icon: RotateCcw },
+  { name: "Room Bundles", href: "/admin/bundles", icon: Layers },
+  { name: "Stock Alerts", href: "/admin/stock-alerts", icon: BellRing },
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Inquiries", href: "/admin/messages", icon: Inbox },
   { name: "Subscribers", href: "/admin/subscribers", icon: Mail },

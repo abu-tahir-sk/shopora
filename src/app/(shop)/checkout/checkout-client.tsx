@@ -29,6 +29,11 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { validateCoupon } from "@/app/actions/coupon";
+import {
+  calculateBundleDiscount,
+  type BundleConfig,
+  type BundleOfferSettings,
+} from "@/lib/bundle-calculator";
 
 interface SavedAddress {
   id: string;
@@ -46,9 +51,19 @@ import { useMounted } from "@/hooks/use-mounted";
 
 interface CheckoutClientProps {
   savedAddresses?: SavedAddress[];
+  bundleConfigs?: BundleConfig[];
+  bundleSettings?: BundleOfferSettings;
 }
 
-export function CheckoutClient({ savedAddresses = [] }: CheckoutClientProps) {
+export function CheckoutClient({
+  savedAddresses = [],
+  bundleConfigs = [],
+  bundleSettings = {
+    autoFallbackEnabled: true,
+    fallbackDiscountPercent: 10,
+    fallbackMinItems: 3,
+  },
+}: CheckoutClientProps) {
   const { items, totalPrice, clearCart } = useCart();
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -301,7 +316,15 @@ export function CheckoutClient({ savedAddresses = [] }: CheckoutClientProps) {
     shipping = 0;
   }
 
-  let total = subtotal + shipping - (appliedCoupon?.discountAmount || 0);
+  const bundlePricing = calculateBundleDiscount(
+    items,
+    bundleConfigs,
+    bundleSettings
+  );
+  const bundleDiscount = bundlePricing.discountAmount;
+  const couponDiscount = appliedCoupon?.discountAmount || 0;
+
+  let total = subtotal + shipping - bundleDiscount - couponDiscount;
   if (total < 0) total = 0;
 
   if (items.length === 0) {
@@ -766,10 +789,20 @@ export function CheckoutClient({ savedAddresses = [] }: CheckoutClientProps) {
               <span className="text-foreground">₹{subtotal.toLocaleString("en-IN")}</span>
             </div>
 
-            {appliedCoupon && (
+            {bundleDiscount > 0 && (
               <div className="flex justify-between text-brand font-medium">
-                <span>Discount ({appliedCoupon.code})</span>
-                <span>-₹{(appliedCoupon.discountAmount || 0).toLocaleString("en-IN")}</span>
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  {bundlePricing.appliedBundle?.label || "Room Bundle"}
+                </span>
+                <span>-₹{bundleDiscount.toLocaleString("en-IN")}</span>
+              </div>
+            )}
+
+            {appliedCoupon && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                <span>Coupon ({appliedCoupon.code})</span>
+                <span>-₹{couponDiscount.toLocaleString("en-IN")}</span>
               </div>
             )}
 
