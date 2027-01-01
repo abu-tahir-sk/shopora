@@ -274,7 +274,7 @@ shopora/
 2. Import the project into your [Vercel Dashboard](https://vercel.com).
 3. Add all production environment variables from `.env.example` in **Settings > Environment Variables**:
    - Ensure `DATABASE_URL` uses a pooled Neon connection string (e.g., `?sslmode=require`).
-   - Set `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` to your production domain (e.g., `https://shopora.com`).
+   - Set `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` to your production domain (e.g., `https://shopora-xi.vercel.app`).
 4. Set the Build Command to `npm run build`.
 5. Deploy! Vercel will automatically run `prisma generate` during `postinstall` and compile the app.
 
