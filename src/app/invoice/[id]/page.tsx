@@ -101,6 +101,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <span>-₹{order.discount.toLocaleString("en-IN")}</span>
             </div>
           )}
+          {order.loyaltyDiscount > 0 && (
+            <div className="flex justify-between text-green-600">
+              <span>Reward Points ({order.pointsRedeemed} pts)</span>
+              <span>-₹{order.loyaltyDiscount.toLocaleString("en-IN")}</span>
+            </div>
+          )}
           <div className="flex justify-between text-gray-600">
             <span>Shipping</span>
             <span>{order.shipping === 0 ? "Free" : `₹${order.shipping.toLocaleString("en-IN")}`}</span>

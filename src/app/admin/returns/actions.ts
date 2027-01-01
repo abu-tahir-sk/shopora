@@ -3,6 +3,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { reverseOrderRewards } from "@/lib/loyalty";
 
 async function requireAdmin() {
   const session = await auth();
@@ -19,7 +20,18 @@ export async function approveReturnRequest(requestId: string, adminNote?: string
   try {
     const request = await db.returnRequest.findUnique({
       where: { id: requestId },
-      include: { order: { select: { id: true, orderNumber: true, paymentStatus: true } } },
+      include: {
+        order: {
+          select: {
+            id: true,
+            userId: true,
+            orderNumber: true,
+            paymentStatus: true,
+            pointsRedeemed: true,
+            pointsEarned: true,
+          },
+        },
+      },
     });
 
     if (!request) return { error: "Return request not found." };
@@ -48,6 +60,19 @@ export async function approveReturnRequest(requestId: string, adminNote?: string
           data: { status: "REFUNDED" },
         });
       }
+
+      // Return redeemed points and reverse points earned from the returned order
+      await reverseOrderRewards(
+        tx,
+        {
+          id: request.order.id,
+          userId: request.order.userId,
+          orderNumber: request.order.orderNumber,
+          pointsRedeemed: request.order.pointsRedeemed,
+          pointsEarned: request.order.pointsEarned,
+        },
+        "Return approved"
+      );
     });
 
     revalidatePath("/admin/returns");
@@ -55,6 +80,8 @@ export async function approveReturnRequest(requestId: string, adminNote?: string
     revalidatePath("/admin/orders");
     revalidatePath("/orders");
     revalidatePath(`/orders/${request.orderId}`);
+    revalidatePath("/rewards");
+    revalidatePath("/profile");
 
     return { success: true };
   } catch (error) {

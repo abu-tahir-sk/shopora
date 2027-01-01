@@ -280,11 +280,35 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                     <span>-₹{order.discount.toLocaleString("en-IN")}</span>
                   </div>
                 )}
+                {order.loyaltyDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span>Reward Points ({order.pointsRedeemed} pts)</span>
+                    <span>-₹{order.loyaltyDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-semibold text-base pt-3 border-t border-border/60">
                   <span>Total</span>
                   <span className="text-brand">₹{order.total.toLocaleString("en-IN")}</span>
                 </div>
               </div>
+
+              {(order.pointsEarned > 0 || order.pointsRedeemed > 0) && (
+                <div className="rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-[11px] text-muted-foreground space-y-1">
+                  {order.pointsRedeemed > 0 && (
+                    <p>
+                      Redeemed <strong className="text-foreground">{order.pointsRedeemed} reward points</strong> on this order.
+                    </p>
+                  )}
+                  {order.pointsEarned > 0 && (
+                    <p>
+                      Earned <strong className="text-foreground">{order.pointsEarned} reward points</strong> from this order.
+                    </p>
+                  )}
+                  <Link href="/rewards" className="text-brand hover:underline inline-block">
+                    View rewards &amp; referral bonuses →
+                  </Link>
+                </div>
+              )}
 
               {/* Payment Details */}
               <div className="pt-3 border-t border-border/60 text-xs space-y-1.5">

@@ -9,6 +9,7 @@ import {
   getReturnEligibility,
 } from "@/lib/orders";
 import { notifyBackInStock } from "@/lib/stock-alerts";
+import { reverseOrderRewards } from "@/lib/loyalty";
 
 export async function cancelOrderAction(orderId: string, reason?: string) {
   try {
@@ -73,6 +74,19 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
           note: `Cancelled by ${session.user.role === "ADMIN" ? "admin" : "customer"}: ${cleanReason}`,
         },
       });
+
+      // Return redeemed reward points (and reverse any earned points)
+      await reverseOrderRewards(
+        tx,
+        {
+          id: order.id,
+          userId: order.userId,
+          orderNumber: order.orderNumber,
+          pointsRedeemed: order.pointsRedeemed,
+          pointsEarned: order.pointsEarned,
+        },
+        "Order cancelled"
+      );
 
       // 2. Restore stock for each order item
       for (const item of order.items) {
@@ -150,6 +164,9 @@ export async function cancelOrderAction(orderId: string, reason?: string) {
     revalidatePath(`/admin/orders/${orderId}`);
     revalidatePath("/admin/inventory");
     revalidatePath("/admin/stock-alerts");
+    revalidatePath("/admin/rewards");
+    revalidatePath("/rewards");
+    revalidatePath("/profile");
 
     return { success: true };
   } catch (error) {

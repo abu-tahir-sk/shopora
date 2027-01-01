@@ -28,6 +28,7 @@ import {
   Sparkles,
   ExternalLink,
   Lock,
+  Gift,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -97,6 +98,7 @@ interface ProfileClientProps {
     wishlistCount: number;
     addressCount: number;
     totalSpent: number;
+    rewardPoints: number;
   };
 }
 
@@ -432,7 +434,7 @@ export function ProfileClient({
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <div
             onClick={() => router.push("/orders")}
             className="cursor-pointer group p-5 rounded-xl border border-border bg-card/60 backdrop-blur hover:border-brand/40 transition-all duration-200 hover:shadow-sm"
@@ -465,6 +467,27 @@ export function ProfileClient({
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">Across completed orders</p>
+          </div>
+
+          <div
+            onClick={() => router.push("/rewards")}
+            className="cursor-pointer group p-5 rounded-xl border border-border bg-card/60 backdrop-blur hover:border-brand/40 transition-all duration-200 hover:shadow-sm"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Reward Points</span>
+              <div className="p-2 rounded-lg bg-secondary text-brand group-hover:bg-brand/10 transition-colors">
+                <Gift className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-2xl md:text-3xl font-semibold tracking-tight">
+                {stats.rewardPoints.toLocaleString("en-IN")}
+              </span>
+              <span className="text-[11px] text-brand flex items-center font-medium group-hover:translate-x-0.5 transition-transform">
+                Redeem <ChevronRight className="h-3 w-3 ml-0.5" />
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">Worth ₹{stats.rewardPoints.toLocaleString("en-IN")} at checkout</p>
           </div>
 
           <div
@@ -737,6 +760,15 @@ export function ProfileClient({
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 text-brand" />
                     <span>Verified secure payment encryption</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-brand" />
+                    <span>
+                      Earn reward points on orders &amp;{" "}
+                      <Link href="/rewards" className="text-brand underline underline-offset-2">
+                        refer friends
+                      </Link>
+                    </span>
                   </div>
                 </div>
               </div>

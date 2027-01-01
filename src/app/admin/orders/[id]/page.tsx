@@ -245,6 +245,12 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                   <span>-₹{order.discount.toFixed(2)}</span>
                 </div>
               )}
+              {(order.loyaltyDiscount > 0 || order.pointsRedeemed > 0) && (
+                <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
+                  <span>Reward Points ({order.pointsRedeemed} pts)</span>
+                  <span>-₹{order.loyaltyDiscount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Shipping</span>
                 <span>{order.shipping === 0 ? "Free" : `₹${order.shipping.toFixed(2)}`}</span>
@@ -253,6 +259,16 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
                 <span>Total</span>
                 <span>₹{order.total.toFixed(2)}</span>
               </div>
+              {(order.pointsEarned > 0 || order.pointsRedeemed > 0) && (
+                <div className="flex justify-between text-xs text-muted-foreground pt-2 border-t">
+                  <span>Loyalty Activity</span>
+                  <span>
+                    {order.pointsRedeemed > 0 ? `Redeemed ${order.pointsRedeemed} pts` : ""}
+                    {order.pointsRedeemed > 0 && order.pointsEarned > 0 ? " • " : ""}
+                    {order.pointsEarned > 0 ? `Earned ${order.pointsEarned} pts` : ""}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>

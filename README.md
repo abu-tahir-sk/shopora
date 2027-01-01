@@ -68,6 +68,8 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
   - Multi-step checkout with address validation and billing details.
   - **Razorpay Integration**: Instant UPI, Credit/Debit cards, Net Banking, and Wallets with cryptographic webhook verification.
   - Cash on Delivery (COD) support.
+  - **Loyalty Reward Points**: Earn points on every delivered order, redeem them at checkout (1 point = ₹1, with configurable minimum and per-order caps), and track full points history at `/rewards`.
+  - **Referral Program**: Every customer gets a unique referral code and shareable signup link (`/register?ref=CODE`); both the referrer and the new customer earn bonus points after the friend's first qualifying delivered order.
   - Dynamic downloadable invoices and real-time order tracking (`/orders/[id]`).
 
 - **Authentication & User Accounts**:
@@ -93,6 +95,9 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
   - Comprehensive order table with status progression: `PENDING` ➔ `PROCESSING` ➔ `SHIPPED` ➔ `DELIVERED` ➔ `CANCELLED`.
   - Detailed modal inspection of customer shipping address, payment method, and itemized receipts.
   - CSV export for fulfillment logistics.
+- **Rewards & Referrals Management (`/admin/rewards`)**:
+  - Configure earn rate, minimum/maximum redemption limits, referral bonuses, and qualifying order thresholds.
+  - Monitor outstanding/issued/redeemed points, filter the loyalty ledger, track referral status, and apply manual point adjustments.
 - **Customer & Review Moderation**:
   - Customer review moderation queue (Approve / Reject reviews before public display).
   - Subscriber mailing list management with campaign broadcast triggers.

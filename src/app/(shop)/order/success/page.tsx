@@ -92,6 +92,15 @@ export default async function OrderSuccessPage({ searchParams }: { searchParams:
             <span className="font-semibold text-base text-brand">₹{order.total.toLocaleString("en-IN")}</span>
           </div>
 
+          {order.pointsRedeemed > 0 && (
+            <div className="flex items-center justify-between border-b border-border/60 pb-4">
+              <span className="text-muted-foreground uppercase tracking-wider text-[11px] font-medium">Reward Points Redeemed</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {order.pointsRedeemed.toLocaleString("en-IN")} pts (−₹{order.loyaltyDiscount.toLocaleString("en-IN")})
+              </span>
+            </div>
+          )}
+
           <div className="space-y-1.5 pt-1">
             <span className="text-muted-foreground uppercase tracking-wider text-[11px] font-medium block">
               Shipping Destination

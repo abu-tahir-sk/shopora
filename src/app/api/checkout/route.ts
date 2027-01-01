@@ -6,6 +6,11 @@ import { sendEmail } from "@/lib/resend";
 import { OrderConfirmationEmail } from "@/emails/order-confirmation";
 import { getActiveBundleOffers } from "@/lib/bundles";
 import { calculateBundleDiscount } from "@/lib/bundle-calculator";
+import {
+  getLoyaltySettings,
+  getMaxRedeemablePoints,
+  reservePointsForOrder,
+} from "@/lib/loyalty";
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_mock",
@@ -27,6 +32,7 @@ export async function POST(req: Request) {
       saveAddressToProfile,
       couponCode,
       paymentMethod = "ONLINE",
+      pointsToRedeem,
     } = await req.json();
 
     if (!items || items.length === 0) {
@@ -35,7 +41,12 @@ export async function POST(req: Request) {
 
     // 1. Calculate totals securely from DB prices instead of client provided prices
     let subtotal = 0;
-    const orderItemsData = [];
+    const orderItemsData: Array<{
+      productId: string;
+      variantId?: string;
+      quantity: number;
+      price: number;
+    }> = [];
 
     for (const item of items) {
       if (item.variantId) {
@@ -105,10 +116,60 @@ export async function POST(req: Request) {
       }
     }
 
-    let total = subtotal + shipping - discount - bundleDiscount;
+    // 3. Apply Loyalty Reward Points (1 point = ₹1)
+    const payableBeforePoints = Math.max(0, subtotal + shipping - discount - bundleDiscount);
+    const loyaltySettings = await getLoyaltySettings();
+    const requestedPointsRaw = Number(pointsToRedeem || 0);
+    const requestedPoints = Number.isFinite(requestedPointsRaw) ? Math.floor(requestedPointsRaw) : 0;
+    let appliedPoints = 0;
+    let loyaltyDiscount = 0;
+
+    if (requestedPoints > 0) {
+      if (!loyaltySettings.isActive) {
+        return NextResponse.json(
+          { error: "Reward points redemption is currently unavailable." },
+          { status: 400 }
+        );
+      }
+
+      const userRow = await db.user.findUnique({
+        where: { id: session.user.id },
+        select: { loyaltyPoints: true },
+      });
+      const balance = userRow?.loyaltyPoints ?? 0;
+
+      if (requestedPoints < loyaltySettings.minRedeemPoints) {
+        return NextResponse.json(
+          {
+            error: `Minimum ${loyaltySettings.minRedeemPoints} reward points are required to redeem.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (requestedPoints > balance) {
+        return NextResponse.json(
+          { error: "You do not have enough reward points for this redemption." },
+          { status: 400 }
+        );
+      }
+
+      const maxAllowed = getMaxRedeemablePoints(balance, payableBeforePoints, loyaltySettings);
+      if (requestedPoints > maxAllowed) {
+        return NextResponse.json(
+          { error: `You can redeem up to ${maxAllowed} reward points on this order.` },
+          { status: 400 }
+        );
+      }
+
+      appliedPoints = requestedPoints;
+      loyaltyDiscount = Math.min(appliedPoints, payableBeforePoints);
+    }
+
+    let total = payableBeforePoints - loyaltyDiscount;
     if (total < 0) total = 0;
 
-    // 3. Resolve Address
+    // 4. Resolve Address
     let addressIdToUse = shippingAddressId;
 
     if (shippingAddressId) {
@@ -144,57 +205,59 @@ export async function POST(req: Request) {
       addressIdToUse = createdAddress.id;
     }
 
-    // 4. Generate unique order number
+    // 5. Generate unique order number
     const orderNumber = `ORD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
-    // 5. Handle COD (Cash On Delivery)
+    // 6. Handle COD (Cash On Delivery)
     if (paymentMethod === "COD") {
-      const order = await db.order.create({
-        data: {
-          orderNumber,
-          userId: session.user.id,
-          subtotal,
-          discount,
-          bundleDiscount,
-          bundleName,
-          shipping,
-          tax: 0,
-          total,
-          couponCode: couponCode || null,
-          shippingAddressId: addressIdToUse,
-          orderStatus: "CONFIRMED",
-          paymentStatus: "PENDING",
-          items: {
-            create: orderItemsData,
-          },
-          statusHistory: {
-            create: {
-              status: "CONFIRMED",
-              note: "Order placed with Cash on Delivery",
+      const order = await db.$transaction(async (tx) => {
+        const created = await tx.order.create({
+          data: {
+            orderNumber,
+            userId: session.user.id,
+            subtotal,
+            discount,
+            bundleDiscount,
+            bundleName,
+            loyaltyDiscount,
+            pointsRedeemed: appliedPoints,
+            shipping,
+            tax: 0,
+            total,
+            couponCode: couponCode || null,
+            shippingAddressId: addressIdToUse,
+            orderStatus: "CONFIRMED",
+            paymentStatus: "PENDING",
+            items: {
+              create: orderItemsData,
+            },
+            statusHistory: {
+              create: {
+                status: "CONFIRMED",
+                note: "Order placed with Cash on Delivery",
+              },
             },
           },
-        },
-        include: {
-          items: {
-            include: { product: true },
+          include: {
+            items: {
+              include: { product: true },
+            },
           },
-        },
-      });
+        });
 
-      // Initialize Payment record as COD
-      await db.payment.create({
-        data: {
-          orderId: order.id,
-          amount: total,
-          currency: "INR",
-          status: "PENDING",
-          paymentMethod: "COD",
-        },
-      });
+        // Initialize Payment record as COD
+        await tx.payment.create({
+          data: {
+            orderId: created.id,
+            amount: total,
+            currency: "INR",
+            status: "PENDING",
+            paymentMethod: "COD",
+          },
+        });
 
-      // Atomically decrement stock and update coupon usage in transaction
-      await db.$transaction(async (tx) => {
-        for (const item of order.items) {
+        // Atomically decrement stock and update coupon usage in transaction
+        for (const item of created.items) {
           if (item.variantId) {
             const variant = await tx.productVariant.findUnique({
               where: { id: item.variantId },
@@ -212,7 +275,7 @@ export async function POST(req: Request) {
                   previousStock: variant.stock,
                   changedAmount: -item.quantity,
                   newStock,
-                  reason: `Order #${order.orderNumber} Placed (COD)`,
+                  reason: `Order #${created.orderNumber} Placed (COD)`,
                   userId: session.user.id,
                 },
               });
@@ -233,7 +296,7 @@ export async function POST(req: Request) {
                   previousStock: product.stock,
                   changedAmount: -item.quantity,
                   newStock,
-                  reason: `Order #${order.orderNumber} Placed (COD)`,
+                  reason: `Order #${created.orderNumber} Placed (COD)`,
                   userId: session.user.id,
                 },
               });
@@ -247,6 +310,17 @@ export async function POST(req: Request) {
             data: { usedCount: { increment: 1 } },
           });
         }
+
+        if (appliedPoints > 0) {
+          await reservePointsForOrder(tx, {
+            userId: session.user.id,
+            points: appliedPoints,
+            orderId: created.id,
+            orderNumber: created.orderNumber,
+          });
+        }
+
+        return created;
       });
 
       // Clear user's cart in DB
@@ -287,32 +361,47 @@ export async function POST(req: Request) {
       });
     }
 
-    // 6. Handle ONLINE (Razorpay / Digital)
-    const order = await db.order.create({
-      data: {
-        orderNumber,
-        userId: session.user.id,
-        subtotal,
-        discount,
-        bundleDiscount,
-        bundleName,
-        shipping,
-        tax: 0,
-        total,
-        couponCode: couponCode || null,
-        shippingAddressId: addressIdToUse,
-        orderStatus: "PENDING",
-        paymentStatus: "PENDING",
-        items: {
-          create: orderItemsData,
-        },
-        statusHistory: {
-          create: {
-            status: "PENDING",
-            note: "Order placed, awaiting online payment",
+    // 7. Handle ONLINE (Razorpay / Digital)
+    const order = await db.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          orderNumber,
+          userId: session.user.id,
+          subtotal,
+          discount,
+          bundleDiscount,
+          bundleName,
+          loyaltyDiscount,
+          pointsRedeemed: appliedPoints,
+          shipping,
+          tax: 0,
+          total,
+          couponCode: couponCode || null,
+          shippingAddressId: addressIdToUse,
+          orderStatus: "PENDING",
+          paymentStatus: "PENDING",
+          items: {
+            create: orderItemsData,
+          },
+          statusHistory: {
+            create: {
+              status: "PENDING",
+              note: "Order placed, awaiting online payment",
+            },
           },
         },
-      },
+      });
+
+      if (appliedPoints > 0) {
+        await reservePointsForOrder(tx, {
+          userId: session.user.id,
+          points: appliedPoints,
+          orderId: created.id,
+          orderNumber: created.orderNumber,
+        });
+      }
+
+      return created;
     });
 
     const options = {
@@ -354,6 +443,12 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error("Checkout order creation error:", error);
+    if (error?.message === "INSUFFICIENT_POINTS") {
+      return NextResponse.json(
+        { error: "Insufficient reward points. Please refresh the page and try again." },
+        { status: 400 }
+      );
+    }
     return NextResponse.json({ error: error.message || "Failed to process order" }, { status: 500 });
   }
 }

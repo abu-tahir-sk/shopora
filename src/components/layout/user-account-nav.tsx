@@ -10,7 +10,8 @@ import {
   ShoppingBag,
   Heart,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  Gift
 } from "lucide-react";
 
 import {
@@ -102,6 +103,11 @@ export function UserAccountNav({ user }: UserAccountNavProps) {
         <DropdownMenuItem render={<Link href="/wishlist" />}>
           <Heart className="mr-2 h-4 w-4 text-muted-foreground" />
           <span>Saved Wishlist</span>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem render={<Link href="/rewards" />}>
+          <Gift className="mr-2 h-4 w-4 text-muted-foreground" />
+          <span>Rewards &amp; Referrals</span>
         </DropdownMenuItem>
 
         <DropdownMenuItem render={<Link href="/settings" />}>

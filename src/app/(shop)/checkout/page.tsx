@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getActiveBundleOffers } from "@/lib/bundles";
+import { getLoyaltySettings } from "@/lib/loyalty";
 import { CheckoutClient } from "./checkout-client";
 
 export const metadata: Metadata = {
@@ -23,26 +24,38 @@ export default async function CheckoutPage() {
     phone: string;
     isDefault: boolean;
   }> = [];
+  let rewardPoints = 0;
 
   if (session?.user?.id) {
-    savedAddresses = await db.address.findMany({
-      where: { userId: session.user.id },
-      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-      select: {
-        id: true,
-        label: true,
-        street: true,
-        city: true,
-        state: true,
-        country: true,
-        pinCode: true,
-        phone: true,
-        isDefault: true,
-      },
-    });
+    const [addresses, userRow] = await Promise.all([
+      db.address.findMany({
+        where: { userId: session.user.id },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+        select: {
+          id: true,
+          label: true,
+          street: true,
+          city: true,
+          state: true,
+          country: true,
+          pinCode: true,
+          phone: true,
+          isDefault: true,
+        },
+      }),
+      db.user.findUnique({
+        where: { id: session.user.id },
+        select: { loyaltyPoints: true },
+      }),
+    ]);
+    savedAddresses = addresses;
+    rewardPoints = userRow?.loyaltyPoints ?? 0;
   }
 
-  const bundleOffers = await getActiveBundleOffers();
+  const [bundleOffers, loyaltySettings] = await Promise.all([
+    getActiveBundleOffers(),
+    getLoyaltySettings(),
+  ]);
 
   return (
     <div className="bg-background min-h-screen pt-8 pb-24">
@@ -52,6 +65,13 @@ export default async function CheckoutPage() {
           savedAddresses={savedAddresses}
           bundleConfigs={bundleOffers.bundles}
           bundleSettings={bundleOffers.settings}
+          rewardPoints={rewardPoints}
+          loyaltySettings={{
+            isActive: loyaltySettings.isActive,
+            earnPercent: loyaltySettings.earnPercent,
+            minRedeemPoints: loyaltySettings.minRedeemPoints,
+            maxRedeemPercent: loyaltySettings.maxRedeemPercent,
+          }}
         />
       </div>
     </div>

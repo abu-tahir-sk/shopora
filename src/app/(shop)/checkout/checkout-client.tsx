@@ -20,6 +20,7 @@ import {
   Briefcase,
   AlertCircle,
   Zap,
+  Gift,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/store/use-cart";
@@ -53,6 +54,13 @@ interface CheckoutClientProps {
   savedAddresses?: SavedAddress[];
   bundleConfigs?: BundleConfig[];
   bundleSettings?: BundleOfferSettings;
+  rewardPoints?: number;
+  loyaltySettings?: {
+    isActive: boolean;
+    earnPercent: number;
+    minRedeemPoints: number;
+    maxRedeemPercent: number;
+  };
 }
 
 export function CheckoutClient({
@@ -62,6 +70,13 @@ export function CheckoutClient({
     autoFallbackEnabled: true,
     fallbackDiscountPercent: 10,
     fallbackMinItems: 3,
+  },
+  rewardPoints = 0,
+  loyaltySettings = {
+    isActive: true,
+    earnPercent: 2,
+    minRedeemPoints: 100,
+    maxRedeemPercent: 20,
   },
 }: CheckoutClientProps) {
   const { items, totalPrice, clearCart } = useCart();
@@ -101,6 +116,10 @@ export function CheckoutClient({
     discountType: string;
   } | null>(null);
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+
+  // Loyalty reward points
+  const [pointsInput, setPointsInput] = useState("");
+  const [appliedPoints, setAppliedPoints] = useState(0);
 
   useEffect(() => {
     if (session?.user) {
@@ -163,6 +182,7 @@ export function CheckoutClient({
       const payload: any = {
         items,
         couponCode: appliedCoupon?.code,
+        pointsToRedeem: effectivePoints > 0 ? effectivePoints : 0,
         paymentMethod: paymentMethod === "DEMO" ? "ONLINE" : paymentMethod,
       };
 
@@ -324,8 +344,52 @@ export function CheckoutClient({
   const bundleDiscount = bundlePricing.discountAmount;
   const couponDiscount = appliedCoupon?.discountAmount || 0;
 
-  let total = subtotal + shipping - bundleDiscount - couponDiscount;
+  const payableBeforePoints = Math.max(0, subtotal + shipping - bundleDiscount - couponDiscount);
+  const maxRedeemablePoints = loyaltySettings.isActive
+    ? Math.max(
+        0,
+        Math.min(
+          rewardPoints,
+          Math.floor((payableBeforePoints * loyaltySettings.maxRedeemPercent) / 100),
+          Math.floor(payableBeforePoints)
+        )
+      )
+    : 0;
+  const effectivePoints =
+    appliedPoints > 0 ? Math.min(appliedPoints, maxRedeemablePoints) : 0;
+  const loyaltyDiscount = Math.min(effectivePoints, payableBeforePoints);
+  const canRedeemPoints =
+    loyaltySettings.isActive &&
+    rewardPoints > 0 &&
+    maxRedeemablePoints >= loyaltySettings.minRedeemPoints;
+  const pointsEarnPreview =
+    loyaltySettings.isActive && payableBeforePoints - loyaltyDiscount > 0
+      ? Math.floor(
+          ((payableBeforePoints - loyaltyDiscount) * loyaltySettings.earnPercent) / 100
+        )
+      : 0;
+
+  let total = payableBeforePoints - loyaltyDiscount;
   if (total < 0) total = 0;
+
+  const handleApplyPoints = () => {
+    const value = Math.floor(Number(pointsInput));
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error("Enter a valid number of reward points.");
+      return;
+    }
+    if (value < loyaltySettings.minRedeemPoints) {
+      toast.error(`Minimum ${loyaltySettings.minRedeemPoints} points are required to redeem.`);
+      return;
+    }
+    if (value > maxRedeemablePoints) {
+      toast.error(`You can redeem up to ${maxRedeemablePoints} points on this order.`);
+      return;
+    }
+    setAppliedPoints(value);
+    setPointsInput("");
+    toast.success(`Reward points applied — ₹${value.toLocaleString("en-IN")} off!`);
+  };
 
   if (items.length === 0) {
     return (
@@ -782,6 +846,84 @@ export function CheckoutClient({
             )}
           </div>
 
+          {/* Loyalty Reward Points */}
+          {loyaltySettings.isActive && (
+            <div className="pt-4 border-t border-border/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Gift className="h-3.5 w-3.5 text-brand" /> Shopora Rewards
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Balance:{" "}
+                  <strong className="text-foreground">
+                    {rewardPoints.toLocaleString("en-IN")} pts
+                  </strong>
+                </span>
+              </div>
+
+              {effectivePoints > 0 ? (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {effectivePoints.toLocaleString("en-IN")} points applied
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAppliedPoints(0)}
+                    className="text-xs underline text-muted-foreground hover:text-foreground"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : canRedeemPoints ? (
+                <>
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      min={loyaltySettings.minRedeemPoints}
+                      max={maxRedeemablePoints}
+                      step={1}
+                      placeholder={`Min ${loyaltySettings.minRedeemPoints} – Max ${maxRedeemablePoints} pts`}
+                      value={pointsInput}
+                      onChange={(e) => setPointsInput(e.target.value)}
+                      className="h-10 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleApplyPoints}
+                      disabled={!pointsInput.trim()}
+                      className="h-10 text-xs px-4"
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>
+                      1 point = ₹1 • Up to {loyaltySettings.maxRedeemPercent}% of order
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPoints(maxRedeemablePoints);
+                        setPointsInput("");
+                      }}
+                      className="text-brand hover:underline font-medium"
+                    >
+                      Use max ({maxRedeemablePoints})
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  {rewardPoints < loyaltySettings.minRedeemPoints
+                    ? `You have ${rewardPoints.toLocaleString("en-IN")} points. Minimum ${loyaltySettings.minRedeemPoints} points required to redeem.`
+                    : `Up to ${maxRedeemablePoints.toLocaleString("en-IN")} points can be redeemed on this order. Minimum ${loyaltySettings.minRedeemPoints} points required.`}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Cost Breakdown */}
           <div className="space-y-2.5 pt-4 border-t border-border/60 text-xs md:text-sm">
             <div className="flex justify-between text-muted-foreground">
@@ -806,6 +948,13 @@ export function CheckoutClient({
               </div>
             )}
 
+            {effectivePoints > 0 && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                <span>Rewards ({effectivePoints.toLocaleString("en-IN")} pts)</span>
+                <span>-₹{loyaltyDiscount.toLocaleString("en-IN")}</span>
+              </div>
+            )}
+
             <div className="flex justify-between text-muted-foreground">
               <span>Delivery Fee</span>
               <span className="text-foreground">
@@ -821,6 +970,13 @@ export function CheckoutClient({
               <span>Grand Total</span>
               <span className="text-brand">₹{total.toLocaleString("en-IN")}</span>
             </div>
+
+            {pointsEarnPreview > 0 && (
+              <p className="text-[11px] text-brand flex items-center gap-1.5 pt-1">
+                <Gift className="h-3.5 w-3.5 shrink-0" />
+                You&apos;ll earn {pointsEarnPreview.toLocaleString("en-IN")} reward points after delivery
+              </p>
+            )}
           </div>
 
           {/* Submit Button */}

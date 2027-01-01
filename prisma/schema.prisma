@@ -64,6 +64,21 @@ enum StockAlertStatus {
   CANCELLED
 }
 
+enum LoyaltyTransactionType {
+  EARNED
+  REDEEMED
+  REFUNDED
+  REVERSED
+  REFERRAL_BONUS
+  ADMIN_ADJUSTMENT
+}
+
+enum ReferralStatus {
+  PENDING
+  REWARDED
+  CANCELLED
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -75,6 +90,8 @@ model User {
   phone         String?
   resetPasswordToken   String?   @unique
   resetPasswordExpires DateTime?
+  loyaltyPoints Int       @default(0)
+  referralCode  String?   @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -87,6 +104,9 @@ model User {
   inventoryTransactions InventoryTransaction[]
   returnRequests ReturnRequest[]
   stockAlerts   StockAlert[]
+  loyaltyTransactions LoyaltyTransaction[]
+  referralsMade Referral[] @relation("Referrer")
+  referralReceived Referral? @relation("Referee")
 }
 
 model Account {
@@ -202,6 +222,9 @@ model Order {
   discount          Float         @default(0)
   bundleDiscount    Float         @default(0)
   bundleName        String?
+  loyaltyDiscount   Float         @default(0)
+  pointsRedeemed    Int           @default(0)
+  pointsEarned      Int           @default(0)
   shipping          Float         @default(0)
   tax               Float         @default(0)
   total             Float
@@ -219,6 +242,7 @@ model Order {
   payment           Payment?
   statusHistory     OrderStatusHistory[]
   returnRequests    ReturnRequest[]
+  loyaltyTransactions LoyaltyTransaction[]
 }
 
 model OrderStatusHistory {
@@ -432,5 +456,58 @@ model StockAlert {
   @@index([status])
   @@index([email])
   @@index([phone])
+}
+
+model LoyaltyTransaction {
+  id           String                 @id @default(cuid())
+  userId       String
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         LoyaltyTransactionType
+  points       Int
+  balanceAfter Int
+  description  String
+  orderId      String?
+  order        Order?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  referralId   String?
+  referral     Referral?              @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  createdAt    DateTime               @default(now())
+
+  @@index([userId, createdAt])
+  @@index([orderId])
+  @@index([type])
+}
+
+model Referral {
+  id                String         @id @default(cuid())
+  referrerId        String
+  referrer          User           @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  refereeId         String         @unique
+  referee           User           @relation("Referee", fields: [refereeId], references: [id], onDelete: Cascade)
+  code              String
+  status            ReferralStatus @default(PENDING)
+  referrerReward    Int            @default(0)
+  refereeReward     Int            @default(0)
+  qualifyingOrderId String?
+  completedAt       DateTime?
+  createdAt         DateTime       @default(now())
+
+  loyaltyTransactions LoyaltyTransaction[]
+
+  @@index([referrerId])
+  @@index([code])
+  @@index([status])
+}
+
+model LoyaltySetting {
+  id               String   @id @default("default")
+  isActive         Boolean  @default(true)
+  earnPercent      Float    @default(2)
+  minRedeemPoints  Int      @default(100)
+  maxRedeemPercent Float    @default(20)
+  referralEnabled  Boolean  @default(true)
+  referrerReward   Int      @default(200)
+  refereeReward    Int      @default(100)
+  referralMinOrder Float    @default(999)
+  updatedAt        DateTime @updatedAt
 }
 

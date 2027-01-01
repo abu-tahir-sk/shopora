@@ -28,6 +28,7 @@ export default async function ProfilePage() {
       role: true,
       createdAt: true,
       password: true,
+      loyaltyPoints: true,
       addresses: {
         orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
       },
@@ -108,6 +109,7 @@ export default async function ProfilePage() {
         wishlistCount: user._count.wishlist,
         addressCount: user._count.addresses,
         totalSpent,
+        rewardPoints: user.loyaltyPoints,
       }}
     />
   );

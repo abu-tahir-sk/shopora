@@ -1,20 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
-import { Loader2, Eye, EyeOff } from "lucide-react";
+import { Loader2, Eye, EyeOff, Gift } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      setReferralCode(ref.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +44,12 @@ export default function RegisterPage() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          referralCode: referralCode.trim() || undefined,
+        }),
       });
 
       const data = await response.json();
@@ -43,7 +58,11 @@ export default function RegisterPage() {
         throw new Error(data.message || "Registration failed");
       }
 
-      toast.success("Account created successfully! Logging you in...");
+      toast.success(
+        data.referralApplied
+          ? "Account created! Referral code applied — rewards unlocked after your first order."
+          : "Account created successfully! Logging you in..."
+      );
       // Auto sign in
       const signInRes = await signIn("credentials", {
         redirect: false,
@@ -161,6 +180,35 @@ export default function RegisterPage() {
                 )}
               </button>
             </div>
+          </div>
+
+          {/* Referral Code Field */}
+          <div>
+            <label
+              htmlFor="referralCode"
+              className="block text-sm font-normal text-neutral-700 dark:text-neutral-300 mb-2"
+            >
+              Referral code <span className="text-neutral-400">(optional)</span>
+            </label>
+            <div className="relative">
+              <Gift className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+              <input
+                id="referralCode"
+                name="referralCode"
+                type="text"
+                autoComplete="off"
+                value={referralCode}
+                onChange={(e) =>
+                  setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+                }
+                disabled={isLoading || isGoogleLoading}
+                placeholder="Friend's referral code"
+                className="w-full h-12 pl-10 pr-4 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-background text-foreground placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 dark:focus:border-neutral-100 focus:ring-0 transition-colors text-[15px] tracking-wider"
+              />
+            </div>
+            <p className="text-xs text-neutral-500 mt-1.5">
+              Earn bonus reward points when you shop with a friend&apos;s code.
+            </p>
           </div>
 
           {/* Action Row: Create Button & Sign In Link */}
