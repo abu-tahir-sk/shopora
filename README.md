@@ -20,15 +20,15 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
 
 ---
 
-## 🌟 Overview
+##  Overview
 
 **Shopora** is designed to provide an artisanal shopping experience inspired by world-class Scandinavian and contemporary Indian furniture brands. Every interaction is optimized for speed, aesthetic warmth, and high conversion — from the Framer Motion hero experience to instant serverless image uploads and seamless checkout.
 
 ---
 
-## ✨ Key Features
+##  Key Features
 
-### 🛍️ Customer Storefront Experience
+###  Customer Storefront Experience
 
 - **10-Section Curated Luxury Homepage**:
   1. **Framer Motion Hero Carousel**: Auto-sliding luxury lifestyle transitions with touch swipe support, manual direction control, and progress indicators.
@@ -79,7 +79,7 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
 
 ---
 
-### 🛡️ Admin Dashboard Suite (`/admin`)
+###  Admin Dashboard Suite (`/admin`)
 
 - **Executive Analytics Overview**:
   - Real-time revenue, order volume, catalog size, and customer counts.
@@ -100,7 +100,7 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -119,7 +119,7 @@ Featuring high-performance SSR/ISR, interactive room lookbooks, serverless media
 
 ---
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### Prerequisites
 
@@ -199,7 +199,7 @@ Ensure you have the following installed on your machine:
 
 ---
 
-## 📁 Project Structure
+##  Project Structure
 
 ```text
 shopora/
@@ -251,7 +251,7 @@ shopora/
 
 ---
 
-## 📋 Available Scripts
+##  Available Scripts
 
 | Command | Description |
 |---|---|
@@ -266,7 +266,7 @@ shopora/
 
 ---
 
-## 🚢 Deployment
+##  Deployment
 
 ### Deploying to Vercel (Recommended)
 
@@ -280,7 +280,7 @@ shopora/
 
 ---
 
-## 🔒 Security Best Practices
+##  Security Best Practices
 
 - **Role-Based Access Control**: Sensitive routes (`/admin/*`) are strictly protected via NextAuth session verification.
 - **Cryptographic Payments**: Razorpay payments are validated using HMAC-SHA256 signature verification before any order is marked as paid.
@@ -289,7 +289,7 @@ shopora/
 
 ---
 
-## 📄 License
+##  License
 
 This project is open-source and available under the [MIT License](LICENSE).
 
