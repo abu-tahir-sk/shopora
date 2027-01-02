@@ -285,7 +285,7 @@ shopora/
 
 ---
 
-##  Security Best 
+##  Security Best Practices
 
 - **Role-Based Access Control**: Sensitive routes (`/admin/*`) are strictly protected via NextAuth session verification.
 - **Cryptographic Payments**: Razorpay payments are validated using HMAC-SHA256 signature verification before any order is marked as paid.
